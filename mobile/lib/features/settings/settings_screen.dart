@@ -215,7 +215,10 @@ class SettingsScreen extends ConsumerWidget {
                               indent: 56,
                               color: scheme.outlineVariant,
                             ),
-                          _NodeRow(node: nodes[i]),
+                          _NodeRow(
+                            key: ValueKey('node-${nodes[i].id}'),
+                            node: nodes[i],
+                          ),
                         ],
                       ],
                     ),
@@ -343,7 +346,7 @@ class _SettingRow extends StatelessWidget {
 }
 
 class _NodeRow extends ConsumerStatefulWidget {
-  const _NodeRow({required this.node});
+  const _NodeRow({super.key, required this.node});
 
   final VpsNode node;
 

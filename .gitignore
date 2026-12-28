@@ -1,6 +1,7 @@
 # Secret & data runtime — jangan pernah ikut commit/ZIP
 .env
 agent/.env
+agent/docker-compose.yml
 *.keystore
 key.properties
 

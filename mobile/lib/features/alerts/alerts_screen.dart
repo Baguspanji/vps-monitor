@@ -131,6 +131,9 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: 10),
                           itemBuilder: (_, i) => FadeSlideIn(
+                            key: ValueKey(
+                              'alert-${shown[i].nodeId}-${shown[i].key}',
+                            ),
                             index: i,
                             child: _AlertCard(alert: shown[i]),
                           ),

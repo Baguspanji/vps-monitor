@@ -136,6 +136,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 const SectionTitle('Node', icon: LucideIcons.server),
                 for (var i = 0; i < sorted.length; i++) ...[
                   FadeSlideIn(
+                    // Kunci stabil per node: saat daftar di-sort ulang
+                    // (online/offline berubah) elemen tidak tertukar/
+                    // di-re-parent, sehingga pohon elemen tetap konsisten.
+                    key: ValueKey('node-${sorted[i].id}'),
                     index: i + 1,
                     child: _NodeCard(node: sorted[i]),
                   ),

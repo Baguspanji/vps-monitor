@@ -88,18 +88,25 @@ class _VpsMonitorAppState extends ConsumerState<VpsMonitorApp> {
   void _openPush(PushMessage message) {
     // Selalu mendarat di tab Alert; bila node_id ada, lanjut ke
     // detail node di atasnya. Data alert/node tiba lewat stream RTDB.
-    ref.read(homeTabProvider.notifier).select(1);
+    //
+    // Seluruh mutasi state (pindah tab) dan navigasi ditunda ke akhir
+    // frame: callback ini bisa terpanggil saat build/transisi rute
+    // sedang berjalan, dan memindah tab atau mendorong rute di tengah
+    // frame dapat merusak konsistensi pohon elemen (assertion
+    // `_elements.contains(element)` di framework.dart).
     final nodeId = message.nodeId;
-    if (nodeId != null && nodeId.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(homeTabProvider.notifier).select(1);
+      if (nodeId != null && nodeId.isNotEmpty) {
         rootNavigatorKey.currentState?.push(
           MaterialPageRoute<void>(
             builder: (_) =>
                 NodeDetailScreen(nodeId: nodeId, nodeName: 'Detail node'),
           ),
         );
-      });
-    }
+      }
+    });
   }
 
   @override
@@ -123,6 +130,14 @@ class _VpsMonitorAppState extends ConsumerState<VpsMonitorApp> {
           _pendingPush = null;
           _openPush(pending);
         }
+      } else if (next == null && previous != null) {
+        // Logout: kosongkan rute yang masih tertumpuk (mis. detail
+        // node) agar tidak tersisa di atas layar login yang baru, dan
+        // hindari `home` berganti di bawah rute yang sedang aktif.
+        _pendingPush = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+        });
       }
     });
     return MaterialApp(

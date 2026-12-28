@@ -188,6 +188,9 @@ class _NodeDetailScreenState extends ConsumerState<NodeDetailScreen> {
                 else
                   for (var i = 0; i < containers.length; i++) ...[
                     FadeSlideIn(
+                      key: ValueKey(
+                        'container-${containers[i].id.isNotEmpty ? containers[i].id : containers[i].name}',
+                      ),
                       index: i + 2,
                       child: _ContainerCard(
                         node: node,
