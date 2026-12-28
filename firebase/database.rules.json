@@ -1,0 +1,67 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "nodes": {
+          "$nodeId": {
+            "meta": {
+              ".read": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId",
+              ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId && newData.exists()",
+              ".validate": "newData.hasChildren(['name', 'agent_uid', 'created_at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 100 && newData.child('agent_uid').isString() && newData.child('agent_uid').val().length > 0 && newData.child('created_at').isNumber() && newData.child('created_at').val() > 0 && (auth.uid === $uid || newData.child('agent_uid').val() === auth.uid) && (!data.exists() || newData.child('created_at').val() === data.child('created_at').val())"
+            },
+            "latest": {
+              ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId",
+              ".validate": "newData.hasChildren(['ts', 'hostname', 'os', 'kernel', 'cpu_percent', 'mem_used_bytes', 'mem_total_bytes', 'mem_percent', 'disk_used_bytes', 'disk_total_bytes', 'disk_percent', 'load1', 'load5', 'load15', 'uptime_seconds', 'net_rx_bps', 'net_tx_bps', 'docker_available']) && newData.child('ts').isNumber() && newData.child('docker_available').isBoolean()"
+            },
+            "history": {
+              ".read": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId",
+              "$ts": {
+                ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId",
+                ".validate": "newData.hasChildren(['cpu_percent', 'mem_percent', 'disk_percent', 'net_rx_bps', 'net_tx_bps']) && newData.child('cpu_percent').isNumber() && newData.child('mem_percent').isNumber() && newData.child('disk_percent').isNumber() && newData.child('net_rx_bps').isNumber() && newData.child('net_tx_bps').isNumber()"
+              }
+            },
+            "alerts": {
+              ".read": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId",
+              ".indexOn": [
+                "active",
+                "since"
+              ],
+              "$alertKey": {
+                ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId",
+                ".validate": "newData.hasChildren(['kind', 'target', 'title', 'message', 'active', 'since', 'resolved_at', 'acked_at']) && newData.child('kind').isString() && newData.child('target').isString() && newData.child('title').isString() && newData.child('message').isString() && newData.child('active').isBoolean() && newData.child('since').isNumber() && newData.child('resolved_at').isNumber() && newData.child('acked_at').isNumber()"
+              }
+            }
+          }
+        },
+        "devices": {
+          ".read": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid",
+          "$deviceKey": {
+            ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && !newData.exists()",
+            ".validate": "newData.hasChildren(['token', 'platform', 'updated_at']) && newData.child('token').isString() && newData.child('token').val().length > 0 && newData.child('platform').isString() && newData.child('updated_at').isNumber()"
+          }
+        },
+        "commands": {
+          "testPush": {
+            ".read": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid",
+            ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid",
+            ".validate": "newData.hasChild('requested_at') && newData.child('requested_at').isNumber()"
+          }
+        }
+      }
+    },
+    "agentAccess": {
+      "$agentUid": {
+        ".read": "auth != null && (auth.uid === $agentUid || (data.exists() && data.child('owner_uid').val() === auth.uid))",
+        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('owner_uid').val() === auth.uid) || (data.exists() && data.child('owner_uid').val() === auth.uid && (!newData.exists() || newData.child('owner_uid').val() === auth.uid)))",
+        ".validate": "newData.hasChildren(['owner_uid', 'node_id']) && newData.child('owner_uid').isString() && newData.child('owner_uid').val().length > 0 && newData.child('node_id').isString() && newData.child('node_id').val().length > 0",
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

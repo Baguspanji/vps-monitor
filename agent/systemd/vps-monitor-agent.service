@@ -1,0 +1,28 @@
+[Unit]
+Description=Agent monitoring VPS + Docker (Firebase RTDB + FCM)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Berjalan sebagai root agar bisa membaca /var/run/docker.sock.
+# Alternatif: buat user khusus lalu tambahkan ke grup "docker"
+# (perlu diingat: akses socket Docker pada praktiknya setara root).
+User=root
+WorkingDirectory=/opt/vps-monitor-agent
+# .env berisi AGENT_PASSWORD: izin 600, jangan commit.
+# Bila push FCM aktif, file service account (path di
+# FCM_SERVICE_ACCOUNT_FILE) juga izin 600 di direktori ini.
+EnvironmentFile=/opt/vps-monitor-agent/.env
+ExecStart=/opt/vps-monitor-agent/vps-monitor-agent
+Restart=always
+RestartSec=5
+# Pengerasan dasar (agent hanya membaca /proc dan socket Docker,
+# serta menulis ke Firebase lewat HTTPS).
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+# Secret & data runtime — jangan pernah ikut commit/ZIP
+.env
+agent/.env
+*.keystore
+key.properties
+
+# Build artifacts
+bin/
+*.zip
+mobile/build/
+mobile/.dart_tool/
+
+# Firebase — secret & konfigurasi per-proyek, jangan commit
+*service-account*.json
+*firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist

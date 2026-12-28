@@ -1,0 +1,41 @@
+# Contoh menjalankan agent sebagai container di VPS yang dipantau.
+# Salin menjadi docker-compose.yml, isi nilai GANTI_* (atau pakai
+# file .env di samping compose ini lewat env_file), lalu:
+#   docker compose up -d --build
+services:
+  vps-monitor-agent:
+    build: .
+    container_name: vps-monitor-agent
+    restart: unless-stopped
+    # network_mode host agar hostname & statistik jaringan adalah milik host.
+    network_mode: host
+    environment:
+      FIREBASE_DATABASE_URL: "https://GANTI-proyek-default-rtdb.asia-southeast1.firebasedatabase.app"
+      FIREBASE_API_KEY: "GANTI_WEB_API_KEY"
+      AGENT_EMAIL: "GANTI-agent-vps-utama@contoh.id"
+      AGENT_PASSWORD: "GANTI_PASSWORD_AGENT"
+      OWNER_UID: "GANTI_UID_OWNER"
+      NODE_ID: "vps-utama"
+      NODE_NAME: "VPS Utama"
+      INTERVAL_SECONDS: "30"
+      HISTORY_INTERVAL_SECONDS: "300"
+      HISTORY_RETENTION_DAYS: "7"
+      DOCKER_SOCKET: "/var/run/docker.sock"
+      DISK_PATH: "/host"
+      # Push FCM (opsional): kosongkan bila belum memakai push.
+      FCM_SERVICE_ACCOUNT_FILE: "/run/secrets/fcm-service-account.json"
+    volumes:
+      # Socket Docker read-only: agent hanya melakukan GET.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Root filesystem host read-only untuk metrik disk.
+      - /:/host:ro
+      # Service account Firebase read-only (opsional, untuk push).
+      # File di host harus terbaca user di container dan izinnya 600.
+      # Hapus baris ini + kosongkan FCM_SERVICE_ACCOUNT_FILE bila
+      # belum memakai push.
+      - ./fcm-service-account.json:/run/secrets/fcm-service-account.json:ro
+    # Image berjalan non-root; socket Docker host biasanya milik
+    # root:docker sehingga perlu salah satu dari:
+    #   user: "0:0"
+    # atau group_add dengan GID grup docker di host (cek: getent group docker):
+    #   group_add: ["999"]
