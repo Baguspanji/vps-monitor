@@ -14,6 +14,9 @@ import (
 // Runner menjalankan siklus agent: ambil sampel, tulis latest ke
 // RTDB, tulis history berkala, evaluasi alert + push/webhook saat
 // transisi, polling perintah notifikasi uji, dan pruning data lama.
+// Perintah restart container dipolling goroutine terpisah (lihat
+// commands.go) agar tidak mengganggu siklus metrik; restart yang
+// selesai memicu satu siklus segera lewat wakeLatest.
 //
 // Kegagalan satu langkah (jaringan, rules, FCM) dicatat di log dan
 // tidak menghentikan langkah lain maupun siklus berikutnya; agent
@@ -38,6 +41,14 @@ type runner struct {
 	now     func() time.Time
 	webhook *http.Client
 
+	// Perintah restart container (commands.go). docker/demo diisi
+	// configureCommands dari main; processor dibuat malas agar test
+	// siklus metrik tidak ikut mem-polling perintah.
+	docker     *dockerClient
+	demo       bool
+	commands   *commandProcessor
+	wakeLatest chan struct{}
+
 	metaWritten bool
 	lastHistory time.Time
 	lastPrune   time.Time
@@ -57,21 +68,63 @@ func newRunner(cfg Config, fb *firebaseClient, fcm *fcmClient,
 		now:         time.Now,
 		webhook:     &http.Client{Timeout: webhookTimeout},
 		lastWebhook: map[string]time.Time{},
+		wakeLatest:  make(chan struct{}, 1),
 	}
 }
 
+// configureCommands memasang klien Docker (yang sama dengan pengambil
+// sampel) dan mode demo untuk perintah restart container.
+func (r *runner) configureCommands(docker *dockerClient, demo bool) {
+	r.docker = docker
+	r.demo = demo
+	r.commands = nil
+}
+
+// commandProcessor mengembalikan processor perintah restart,
+// membuatnya pada pemakaian pertama. Restart yang selesai "done"
+// memberi sinyal non-blocking ke wakeLatest agar siklus metrik
+// berikutnya berjalan segera (latest cepat segar di aplikasi);
+// sinyal yang menumpuk digabung menjadi satu siklus.
+func (r *runner) commandProcessor() *commandProcessor {
+	if r.commands == nil {
+		r.commands = newCommandProcessor(r.cfg, r.fb, r.docker, r.demo, r.now,
+			func() {
+				select {
+				case r.wakeLatest <- struct{}{}:
+				default:
+				}
+			})
+	}
+	return r.commands
+}
+
 // run menjalankan siklus pertama segera, lalu mengikuti ticker
-// sampai ctx dibatalkan (SIGINT/SIGTERM).
+// sampai ctx dibatalkan (SIGINT/SIGTERM). Polling perintah restart
+// berjalan di goroutine sendiri dengan ticker
+// COMMAND_POLL_SECONDS; restart yang selesai membangunkan siklus
+// metrik segera lewat wakeLatest. Saat shutdown, perintah yang
+// sedang berjalan diselesaikan dulu (terbatas timeout restart)
+// agar status akhirnya tertulis, baru run kembali.
 func (r *runner) run(ctx context.Context) {
+	commandsDone := make(chan struct{})
+	go func() {
+		defer close(commandsDone)
+		r.commandProcessor().run(ctx)
+	}()
 	ticker := time.NewTicker(time.Duration(r.cfg.IntervalSeconds) * time.Second)
 	defer ticker.Stop()
 	for {
 		r.cycle(ctx)
 		select {
 		case <-ctx.Done():
+			<-commandsDone
 			log.Printf("agent berhenti (sinyal shutdown diterima)")
 			return
 		case <-ticker.C:
+		case <-r.wakeLatest:
+			// Restart baru selesai: kirim latest segar sekarang,
+			// jangan menunggu ticker siklus berikutnya.
+			ticker.Reset(time.Duration(r.cfg.IntervalSeconds) * time.Second)
 		}
 	}
 }

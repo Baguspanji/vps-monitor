@@ -17,8 +17,9 @@ EnvironmentFile=/opt/vps-monitor-agent/.env
 ExecStart=/opt/vps-monitor-agent/vps-monitor-agent
 Restart=always
 RestartSec=5
-# Pengerasan dasar (agent hanya membaca /proc dan socket Docker,
-# serta menulis ke Firebase lewat HTTPS).
+# Pengerasan dasar (agent membaca /proc, memakai socket Docker
+# untuk metrik + restart container atas perintah owner, serta
+# menulis ke Firebase lewat HTTPS).
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

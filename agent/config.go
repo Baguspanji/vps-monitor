@@ -43,6 +43,12 @@ type Config struct {
 	DockerSocket string // DOCKER_SOCKET, default /var/run/docker.sock
 	DiskPath     string // DISK_PATH, default /
 
+	// Perintah restart container dari aplikasi (RTDB commands node ini).
+	CommandPollSeconds    int  // COMMAND_POLL_SECONDS, default 5
+	CommandTTLSeconds     int  // COMMAND_TTL_SECONDS, default 120
+	RestartTimeoutSeconds int  // RESTART_TIMEOUT_SECONDS, default 10 (parameter t restart Docker)
+	AllowContainerRestart bool // ALLOW_CONTAINER_RESTART, default true; false = agent read-only
+
 	// SumberConfig menjelaskan dari mana konfigurasi dimuat (untuk log).
 	SumberConfig string
 	// invalid mencatat variabel angka/boolean yang gagal di-parse agar
@@ -163,6 +169,10 @@ func configFrom(get func(string) string) Config {
 		AlertWebhookURL:        strings.TrimSpace(get("ALERT_WEBHOOK_URL")),
 		DockerSocket:           strings.TrimSpace(get("DOCKER_SOCKET")),
 		DiskPath:               strings.TrimSpace(get("DISK_PATH")),
+		CommandPollSeconds:     getInt("COMMAND_POLL_SECONDS", 5),
+		CommandTTLSeconds:      getInt("COMMAND_TTL_SECONDS", 120),
+		RestartTimeoutSeconds:  getInt("RESTART_TIMEOUT_SECONDS", 10),
+		AllowContainerRestart:  getBool("ALLOW_CONTAINER_RESTART", true),
 		invalid:                invalid,
 	}
 	if cfg.NodeName == "" {
@@ -221,6 +231,15 @@ func (c *Config) validate(needFirebase bool) error {
 	}
 	if c.HistoryIntervalSeconds < c.IntervalSeconds {
 		c.HistoryIntervalSeconds = c.IntervalSeconds
+	}
+	if c.CommandPollSeconds < 1 {
+		return fmt.Errorf("COMMAND_POLL_SECONDS harus minimal 1, bukan %d", c.CommandPollSeconds)
+	}
+	if c.CommandTTLSeconds < 1 {
+		return fmt.Errorf("COMMAND_TTL_SECONDS harus minimal 1, bukan %d", c.CommandTTLSeconds)
+	}
+	if c.RestartTimeoutSeconds < 0 {
+		return fmt.Errorf("RESTART_TIMEOUT_SECONDS tidak boleh negatif, bukan %d", c.RestartTimeoutSeconds)
 	}
 	if c.HistoryRetentionDays < 1 {
 		return fmt.Errorf("HISTORY_RETENTION_DAYS harus minimal 1, bukan %d", c.HistoryRetentionDays)

@@ -1,7 +1,10 @@
 # Agent monitoring VPS + Docker (Firebase RTDB + FCM, tanpa server).
 # Catatan: agent butuh akses ke /var/run/docker.sock host (mount
-# read-only) dan root filesystem host untuk metrik disk (mount
-# read-only ke /host, DISK_PATH=/host). Untuk push FCM, mount file
+# read-only; itu tidak membatasi API Docker — agent memakai GET
+# untuk metrik dan POST restart container saja, bisa dimatikan
+# dengan ALLOW_CONTAINER_RESTART=false) dan root filesystem host
+# untuk metrik disk (mount read-only ke /host, DISK_PATH=/host).
+# Untuk push FCM, mount file
 # service account Firebase read-only dan isi
 # FCM_SERVICE_ACCOUNT_FILE. Lihat docker-compose.example.yml.
 # User non-root di image ini mungkin tidak bisa membaca docker.sock

@@ -76,6 +76,10 @@ func (f *firebaseClient) alertsPath() string  { return f.nodePath() + "/alerts" 
 func (f *firebaseClient) devicesPath() string {
 	return "users/" + f.cfg.OwnerUID + "/devices"
 }
+func (f *firebaseClient) commandsPath() string { return f.nodePath() + "/commands" }
+func (f *firebaseClient) commandPath(commandID string) string {
+	return f.commandsPath() + "/" + commandID
+}
 func (f *firebaseClient) testPushPath() string {
 	return "users/" + f.cfg.OwnerUID + "/commands/testPush"
 }

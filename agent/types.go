@@ -9,6 +9,9 @@ package main
 //	users/{ownerUid}/nodes/{nodeId}/alerts/{alertKey}     -> alertRecord
 //	users/{ownerUid}/devices/{deviceKey}    -> deviceRecord (ditulis mobile)
 //	users/{ownerUid}/commands/testPush      -> testPushCommand (ditulis mobile)
+//	users/{ownerUid}/nodes/{nodeId}/commands/{commandId}
+//	                                        -> containerCommand (ditulis mobile,
+//	                                           status diperbarui agent)
 //	agentAccess/{agentUid}                  -> ditulis mobile, dibaca rules
 
 // Container adalah snapshot satu container Docker pada saat sampel diambil.
@@ -160,4 +163,22 @@ type deviceRecord struct {
 type testPushCommand struct {
 	RequestedAt int64  `json:"requested_at"`
 	RequestedBy string `json:"requested_by"`
+}
+
+// containerCommand adalah isi users/{ownerUid}/nodes/{nodeId}/
+// commands/{commandId}: perintah restart container dari aplikasi.
+// Mobile (owner terautentikasi) menulis action/container_id/
+// container_name/requested_at/status="pending"; agent node ini
+// memperbarui status (pending -> running -> done/failed, atau
+// pending -> expired/failed) beserta claimed_at, result_message,
+// dan completed_at. Semua waktu epoch millis (server timestamp).
+type containerCommand struct {
+	Action        string `json:"action"`
+	ContainerID   string `json:"container_id"`
+	ContainerName string `json:"container_name,omitempty"`
+	RequestedAt   int64  `json:"requested_at"`
+	Status        string `json:"status"`
+	ClaimedAt     int64  `json:"claimed_at,omitempty"`
+	ResultMessage string `json:"result_message,omitempty"`
+	CompletedAt   int64  `json:"completed_at,omitempty"`
 }

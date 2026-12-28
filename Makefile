@@ -3,7 +3,7 @@ GO ?= go
 FLUTTER ?= flutter
 BIN := bin
 
-.PHONY: build-agent test run-agent-demo zip clean
+.PHONY: build-agent test run-agent-demo icons zip clean
 
 ## build-agent: binary agent Linux amd64 + arm64 ke bin/
 build-agent:
@@ -24,6 +24,10 @@ test:
 run-agent-demo:
 	@test -f agent/.env || { echo "agent/.env belum ada. Salin dari agent/.env.example lalu isi (lihat docs/FIREBASE_SETUP.md)."; exit 1; }
 	cd agent && INTERVAL_SECONDS=10 $(GO) run . --demo
+
+## icons: generate ulang ikon/logo aplikasi dari mobile/tools/generate_icons.py
+icons:
+	python3 mobile/tools/generate_icons.py
 
 ## zip: paketkan proyek tanpa .env, secret Firebase, dan build artifacts
 zip:

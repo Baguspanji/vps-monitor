@@ -10,11 +10,11 @@ services:
     # network_mode host agar hostname & statistik jaringan adalah milik host.
     network_mode: host
     environment:
-      FIREBASE_DATABASE_URL: "https://GANTI-proyek-default-rtdb.asia-southeast1.firebasedatabase.app"
-      FIREBASE_API_KEY: "GANTI_WEB_API_KEY"
-      AGENT_EMAIL: "GANTI-agent-vps-utama@contoh.id"
-      AGENT_PASSWORD: "GANTI_PASSWORD_AGENT"
-      OWNER_UID: "GANTI_UID_OWNER"
+      FIREBASE_DATABASE_URL: "${FIREBASE_DATABASE_URL}"
+      FIREBASE_API_KEY: "${FIREBASE_API_KEY}"
+      AGENT_EMAIL: "${AGENT_EMAIL}"
+      AGENT_PASSWORD: "${AGENT_PASSWORD}"
+      OWNER_UID: "${OWNER_UID}"
       NODE_ID: "vps-utama"
       NODE_NAME: "VPS Utama"
       INTERVAL_SECONDS: "30"
@@ -22,10 +22,17 @@ services:
       HISTORY_RETENTION_DAYS: "7"
       DOCKER_SOCKET: "/var/run/docker.sock"
       DISK_PATH: "/host"
+      # Restart container dari aplikasi (default true). Isi "false"
+      # untuk agent read-only yang menolak perintah restart.
+      ALLOW_CONTAINER_RESTART: "true"
       # Push FCM (opsional): kosongkan bila belum memakai push.
       FCM_SERVICE_ACCOUNT_FILE: "/run/secrets/fcm-service-account.json"
     volumes:
-      # Socket Docker read-only: agent hanya melakukan GET.
+      # Socket Docker. PERHATIAN: mount :ro TIDAK membuat API Docker
+      # read-only — agent tetap bisa POST restart container lewat
+      # socket ini (itu memang fiturnya; metrik memakai GET).
+      # Matikan dengan ALLOW_CONTAINER_RESTART=false bila tidak mau.
+      # Akses socket Docker pada praktiknya setara root di host.
       - /var/run/docker.sock:/var/run/docker.sock:ro
       # Root filesystem host read-only untuk metrik disk.
       - /:/host:ro

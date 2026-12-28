@@ -8,7 +8,11 @@
 //     di bawah users/{OWNER_UID}/nodes/{NODE_ID},
 //   - mengevaluasi alert secara lokal dan mengirim push FCM
 //     langsung dari VPS (service account tinggal di VPS) saat alert
-//     berubah, plus webhook opsional.
+//     berubah, plus webhook opsional,
+//   - mem-polling perintah restart container dari aplikasi
+//     (users/{OWNER_UID}/nodes/{NODE_ID}/commands) dan menjalankan
+//     restart Docker saja — tanpa stop/remove/exec — kecuali
+//     ALLOW_CONTAINER_RESTART=false (agent read-only).
 //
 // Tidak ada server monitoring dan tidak ada Cloud Function. Bila VPS
 // mati total, tidak ada push offline; aplikasi menampilkan node basi
@@ -59,6 +63,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "  PUSH_ON_RESOLVE        push juga saat alert pulih (default true)")
 		fmt.Fprintln(os.Stderr, "  ALERT_WEBHOOK_URL      webhook transisi alert (opsional)")
 		fmt.Fprintln(os.Stderr, "  DOCKER_SOCKET          path socket Docker (default /var/run/docker.sock)")
+		fmt.Fprintln(os.Stderr, "  ALLOW_CONTAINER_RESTART  izinkan perintah restart container dari aplikasi (default true)")
+		fmt.Fprintln(os.Stderr, "  COMMAND_POLL_SECONDS   jeda polling perintah restart, detik (default 5)")
+		fmt.Fprintln(os.Stderr, "  COMMAND_TTL_SECONDS    umur maks perintah restart sebelum kedaluwarsa, detik (default 120)")
+		fmt.Fprintln(os.Stderr, "  RESTART_TIMEOUT_SECONDS  timeout stop saat restart container, detik (default 10)")
 		fmt.Fprintln(os.Stderr, "  DISK_PATH              path filesystem yang dipantau disk-nya (default /)")
 		fmt.Fprintln(os.Stderr, "\nFlag:")
 		flag.PrintDefaults()
@@ -73,7 +81,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	collect := makeCollector(cfg, *demo)
+	docker := newDockerClient(cfg.DockerSocket)
+	collect := makeCollector(cfg, *demo, docker)
 
 	if *once {
 		if err := printOnce(os.Stdout, collect(ctx), time.Now()); err != nil {
@@ -82,14 +91,17 @@ func main() {
 		return
 	}
 
-	log.Printf("agent mulai: node=%q node_id=%s database=%s interval=%ds history=%ds retensi=%dhari docker_socket=%s disk_path=%s demo=%v config=%s",
+	log.Printf("agent mulai: node=%q node_id=%s database=%s interval=%ds history=%ds retensi=%dhari docker_socket=%s disk_path=%s demo=%v restart_container=%v polling_perintah=%ds config=%s",
 		cfg.NodeName, cfg.NodeID, cfg.DatabaseURL, cfg.IntervalSeconds,
 		cfg.HistoryIntervalSeconds, cfg.HistoryRetentionDays,
-		cfg.DockerSocket, cfg.DiskPath, *demo, cfg.SumberConfig)
+		cfg.DockerSocket, cfg.DiskPath, *demo, cfg.AllowContainerRestart,
+		cfg.CommandPollSeconds, cfg.SumberConfig)
 
 	fb := newFirebaseClient(cfg)
 	fcm := initFCM(cfg)
-	newRunner(cfg, fb, fcm, collect).run(ctx)
+	runner := newRunner(cfg, fb, fcm, collect)
+	runner.configureCommands(docker, *demo)
+	runner.run(ctx)
 }
 
 // printOnce mencetak satu sampel dalam bentuk latest (ts epoch
@@ -102,14 +114,13 @@ func printOnce(w io.Writer, sample Sample, now time.Time) error {
 
 // makeCollector mengembalikan fungsi pengambil sampel: metrik asli
 // (host + Docker) atau metrik demo.
-func makeCollector(cfg Config, demo bool) func(ctx context.Context) Sample {
+func makeCollector(cfg Config, demo bool, docker *dockerClient) func(ctx context.Context) Sample {
 	if demo {
 		return func(ctx context.Context) Sample {
 			return demoSample(time.Now())
 		}
 	}
 	host := newCollector(cfg)
-	docker := newDockerClient(cfg.DockerSocket)
 	return func(ctx context.Context) Sample {
 		sample := host.collect(time.Now())
 		containers, err := docker.listContainers(ctx, sample.MemTotalBytes)

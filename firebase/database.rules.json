@@ -34,6 +34,36 @@
                 ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId",
                 ".validate": "newData.hasChildren(['kind', 'target', 'title', 'message', 'active', 'since', 'resolved_at', 'acked_at']) && newData.child('kind').isString() && newData.child('target').isString() && newData.child('title').isString() && newData.child('message').isString() && newData.child('active').isBoolean() && newData.child('since').isNumber() && newData.child('resolved_at').isNumber() && newData.child('acked_at').isNumber()"
               }
+            },
+            "commands": {
+              ".read": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId",
+              ".indexOn": [
+                "status",
+                "requested_at"
+              ],
+              "$commandId": {
+                ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId && !newData.exists() && data.exists() && (data.child('status').val() === 'done' || data.child('status').val() === 'failed' || data.child('status').val() === 'expired')",
+                ".validate": "newData.hasChildren(['action', 'container_id', 'requested_at', 'status']) && newData.child('action').val() === 'restart' && newData.child('container_id').isString() && newData.child('container_id').val().length > 0 && newData.child('container_id').val().length <= 128 && (!newData.hasChild('container_name') || (newData.child('container_name').isString() && newData.child('container_name').val().length <= 128)) && newData.child('requested_at').isNumber() && newData.child('requested_at').val() > 0 && newData.child('requested_at').val() <= now + 300000 && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'running' || newData.child('status').val() === 'done' || newData.child('status').val() === 'failed' || newData.child('status').val() === 'expired') && (!newData.hasChild('claimed_at') || (newData.child('claimed_at').isNumber() && newData.child('claimed_at').val() > 0 && newData.child('claimed_at').val() <= now + 300000)) && (!newData.hasChild('completed_at') || (newData.child('completed_at').isNumber() && newData.child('completed_at').val() > 0 && newData.child('completed_at').val() <= now + 300000)) && (!newData.hasChild('result_message') || (newData.child('result_message').isString() && newData.child('result_message').val().length <= 500)) && ((!data.exists() && newData.child('status').val() === 'pending') || (data.exists() && ((data.child('status').val() === 'pending' && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'running' || newData.child('status').val() === 'failed' || newData.child('status').val() === 'expired')) || (data.child('status').val() === 'running' && (newData.child('status').val() === 'running' || newData.child('status').val() === 'done' || newData.child('status').val() === 'failed')) || ((data.child('status').val() === 'done' || data.child('status').val() === 'failed' || data.child('status').val() === 'expired') && newData.child('status').val() === data.child('status').val())))) && (!data.exists() || (newData.child('action').val() === data.child('action').val() && newData.child('container_id').val() === data.child('container_id').val() && newData.child('requested_at').val() === data.child('requested_at').val() && ((!data.hasChild('container_name') && !newData.hasChild('container_name')) || newData.child('container_name').val() === data.child('container_name').val())))",
+                "action": {},
+                "container_id": {},
+                "container_name": {},
+                "requested_at": {},
+                "status": {
+                  ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId && newData.exists()"
+                },
+                "result_message": {
+                  ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId && newData.exists()"
+                },
+                "claimed_at": {
+                  ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId && newData.exists()"
+                },
+                "completed_at": {
+                  ".write": "auth != null && root.child('agentAccess').child(auth.uid).child('owner_uid').val() === $uid && root.child('agentAccess').child(auth.uid).child('node_id').val() === $nodeId && newData.exists()"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
             }
           }
         },
@@ -58,6 +88,8 @@
         ".read": "auth != null && (auth.uid === $agentUid || (data.exists() && data.child('owner_uid').val() === auth.uid))",
         ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('owner_uid').val() === auth.uid) || (data.exists() && data.child('owner_uid').val() === auth.uid && (!newData.exists() || newData.child('owner_uid').val() === auth.uid)))",
         ".validate": "newData.hasChildren(['owner_uid', 'node_id']) && newData.child('owner_uid').isString() && newData.child('owner_uid').val().length > 0 && newData.child('node_id').isString() && newData.child('node_id').val().length > 0",
+        "owner_uid": {},
+        "node_id": {},
         "$other": {
           ".validate": false
         }

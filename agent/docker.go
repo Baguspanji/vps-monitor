@@ -3,18 +3,24 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-// Klien Docker Engine API lewat unix socket. Hanya memakai GET:
-// daftar container, inspect (health + restart count), dan stats
-// (CPU/RAM) untuk container yang berjalan.
+// Klien Docker Engine API lewat unix socket. Untuk metrik hanya
+// memakai GET: daftar container, inspect (health + restart count),
+// dan stats (CPU/RAM) untuk container yang berjalan. Satu-satunya
+// operasi tulis adalah POST restart container atas perintah owner
+// dari aplikasi (lihat commands.go); agent tidak pernah stop,
+// remove, atau exec container.
 type dockerClient struct {
 	http *http.Client
 }
@@ -42,10 +48,45 @@ func (d *dockerClient) getJSON(ctx context.Context, path string, out any) error 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("docker API %s membalas status %d", path, resp.StatusCode)
+		return readDockerError(resp, path)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out)
+}
+
+// dockerAPIError adalah respons error Docker Engine API. Message
+// diambil dari body {"message": "..."} bila ada; tidak memuat secret.
+type dockerAPIError struct {
+	Status  int
+	Path    string
+	Message string
+}
+
+func (e *dockerAPIError) Error() string {
+	if e.Message != "" {
+		return fmt.Sprintf("docker API %s membalas status %d: %s", e.Path, e.Status, e.Message)
+	}
+	return fmt.Sprintf("docker API %s membalas status %d", e.Path, e.Status)
+}
+
+// errContainerNotFound menandai inspect/restart container yang tidak
+// ada di Docker (HTTP 404), agar pemanggil bisa memberi pesan jelas.
+var errContainerNotFound = errors.New("container tidak ditemukan di Docker")
+
+func readDockerError(resp *http.Response, path string) error {
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	var parsed struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(body, &parsed)
+	message := strings.TrimSpace(parsed.Message)
+	if len(message) > 300 {
+		message = message[:300]
+	}
+	apiErr := &dockerAPIError{Status: resp.StatusCode, Path: path, Message: message}
+	if resp.StatusCode == http.StatusNotFound {
+		return fmt.Errorf("%w (%s)", errContainerNotFound, apiErr)
+	}
+	return apiErr
 }
 
 type dockerListItem struct {
@@ -57,7 +98,9 @@ type dockerListItem struct {
 }
 
 type dockerInspect struct {
-	RestartCount int `json:"RestartCount"`
+	ID           string `json:"Id"`
+	Name         string `json:"Name"`
+	RestartCount int    `json:"RestartCount"`
 	State        struct {
 		Status string `json:"Status"`
 		Health *struct {
@@ -174,4 +217,47 @@ func (d *dockerClient) enrich(ctx context.Context, item dockerListItem, hostMemT
 		}
 	}
 	return c
+}
+
+// inspectContainer mengambil GET /containers/{id}/json. id boleh
+// prefix id penuh atau nama container (perilaku Docker); pemanggil
+// wajib mencocokkan Id/Name hasil inspect sebelum bertindak.
+// Container tidak ada menghasilkan errContainerNotFound.
+func (d *dockerClient) inspectContainer(ctx context.Context, id string) (dockerInspect, error) {
+	var inspect dockerInspect
+	path := "/containers/" + url.PathEscape(id) + "/json"
+	if err := d.getJSON(ctx, path, &inspect); err != nil {
+		return dockerInspect{}, err
+	}
+	return inspect, nil
+}
+
+// restartContainer menjalankan POST /containers/{id}/restart?t=N:
+// Docker mengirim SIGTERM, menunggu N detik, lalu SIGKILL dan
+// menyalakan ulang container. Sukses adalah HTTP 204. Batas waktu
+// request dibuat lebih longgar dari t agar Docker sempat selesai
+// menghentikan + menyalakan container sebelum agent menyerah.
+func (d *dockerClient) restartContainer(ctx context.Context, id string, timeoutSeconds int) error {
+	if timeoutSeconds < 0 {
+		timeoutSeconds = 0
+	}
+	ctx, cancel := context.WithTimeout(ctx,
+		time.Duration(timeoutSeconds)*time.Second+30*time.Second)
+	defer cancel()
+	path := "/containers/" + url.PathEscape(id) + "/restart?t=" +
+		strconv.Itoa(timeoutSeconds)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker"+path, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := d.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("menghubungi Docker untuk restart container: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		return readDockerError(resp, path)
+	}
+	io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return nil
 }

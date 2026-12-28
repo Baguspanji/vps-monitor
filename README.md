@@ -6,8 +6,11 @@ Realtime Database (paket Spark/gratis), aplikasi Flutter membacanya
 secara real-time, dan push FCM dikirim langsung oleh agent. Tidak ada
 backend, tidak ada MySQL, tidak ada Cloud Function.
 
-**Read-only**: tidak ada aksi restart/stop container dari aplikasi,
-dan Docker API tidak pernah diekspos ke internet.
+Dari aplikasi bisa **restart container** (hanya restart — bukan
+stop/remove/exec): perintah ditulis ke RTDB, agent mengeksekusinya
+lewat unix socket Docker di VPS. Docker API tidak pernah diekspos ke
+internet. Package id aplikasi final: **`com.baguspanji.monvps`**
+(Android + iOS, versi 2.1.0+4).
 
 ```text
 VPS (agent Go, systemd)                 Firebase (Spark)
@@ -32,11 +35,11 @@ Batas yang disengaja demi tanpa server:
 
 | Folder | Isi |
 |---|---|
-| `agent/` | Agent Go (stdlib saja). Metrik host dari `/proc`, Docker dari unix socket (GET saja), login Firebase Auth, tulis RTDB, nilai alert, kirim push FCM + webhook opsional. Mode `--once` dan `--demo`. |
-| `mobile/` | Aplikasi Flutter "VPS Monitor" (Firebase Auth + RTDB listener, Riverpod, ikon Lucide, tema slate+emerald terang/gelap). |
+| `agent/` | Agent Go (stdlib saja). Metrik host dari `/proc`, Docker dari unix socket (baca status + restart container atas perintah owner), login Firebase Auth, tulis RTDB, nilai alert, kirim push FCM + webhook opsional. Mode `--once` dan `--demo`. |
+| `mobile/` | Aplikasi Flutter "VPS Monitor" 2.1.0+4, package `com.baguspanji.monvps` (Firebase Auth + RTDB listener, Riverpod, ikon Lucide, tema slate+emerald terang/gelap, logo di `mobile/assets/logo/`). |
 | `firebase/` | `database.rules.json` (Security Rules, default deny) + `firebase.json`. |
 | `docs/FIREBASE_SETUP.md` | Panduan setup Spark langkah demi langkah. |
-| `Makefile` | `build-agent`, `test`, `run-agent-demo`, `zip`. |
+| `Makefile` | `build-agent`, `test`, `run-agent-demo`, `icons`, `zip`. |
 
 Model data RTDB:
 
@@ -48,6 +51,8 @@ users/{ownerUid}/
               net_rx_bps, net_tx_bps, docker_available, containers:[...]}
     history/{epochMillis}  {cpu_percent, mem_percent, disk_percent, net_rx_bps, net_tx_bps}
     alerts/{alertKey}      {kind, target, title, message, active, since, resolved_at, acked_at}
+    commands/{commandId}   {action:"restart", container_id, container_name, requested_at,
+                            status: pending|running|done|failed|expired, result_message, ...}
   devices/{sha256(token)}  {token, platform, updated_at}
   commands/testPush        {requested_at, requested_by}
 agentAccess/{agentUid}     {owner_uid, node_id}
@@ -58,6 +63,15 @@ dengan retensi 7 hari (agent memangkas yang lama). Alert: disk di
 atas ambang langsung, CPU/RAM 3 sampel berturut, container
 exited/unhealthy, restart berulang — satu push per transisi
 aktif/pulih, tanpa spam.
+
+Restart container: tombol **Restart** di detail node (container
+running, node online) menulis perintah ke `commands/`; agent
+mem-polling tiap `COMMAND_POLL_SECONDS` (default 5), mengklaim,
+memvalidasi container, lalu `POST /containers/{id}/restart` lewat
+unix socket dan menulis status akhir. Perintah berumur lebih dari
+`COMMAND_TTL_SECONDS` (default 120) ditandai `expired` dan **tidak**
+dieksekusi. Saklar `ALLOW_CONTAINER_RESTART=false` membuat agent
+read-only lagi. Detail di `agent/README.md`.
 
 ## Mulai cepat
 
@@ -99,12 +113,14 @@ cd agent && go run . --once
    `mobile/ios/Runner/GoogleService-Info.plist` dari Firebase Console.
 3. Service account key di VPS di luar repo (path-nya di
    `FCM_SERVICE_ACCOUNT_FILE`), izin `chmod 600`.
-4. **Keputusan package id** sebelum daftar Firebase/rilis: contoh
-   `id.keith.vps_monitor` masih placeholder (lihat `mobile/README.md`).
+4. Package id sudah final **`com.baguspanji.monvps`** — daftarkan
+   persis itu di Firebase. Bila sebelumnya sudah terlanjur mendaftarkan
+   app dengan package placeholder lama, daftarkan app baru dan unduh
+   ulang `google-services.json`/`GoogleService-Info.plist`.
 
 ## Batas MVP
 
-- Read-only, belum ada restart/log container dari HP.
+- Hanya restart container dari HP (belum stop/start/log); matikan lewat `ALLOW_CONTAINER_RESTART=false` bila tidak diinginkan.
 - Offline tanpa push (lihat di atas); push alert lain dikirim agent.
 - Rules belum teruji di Firebase emulator; Firebase live dan
   APK/device asli belum teruji dari mesin pengembangan ini.

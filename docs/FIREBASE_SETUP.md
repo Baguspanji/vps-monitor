@@ -25,14 +25,19 @@ jadi pemakaian pribadi praktis $0. Yang paling menguras kuota adalah
 interval agent terlalu kecil dan aplikasi dibiarkan terbuka terus;
 default 30 detik sudah aman.
 
-## Langkah 1 — Putuskan package id final
+## Langkah 1 — Package id final: `com.baguspanji.monvps`
 
-Package id Android saat ini `id.keith.vps_monitor` (iOS
-`id.keith.vpsMonitor`) adalah **placeholder, belum keputusan final**.
-Pendaftaran Firebase harus memakai package id yang sama persis dengan
-aplikasi, dan package id permanen setelah upload Play Store pertama.
-Putuskan dulu (tetap pakai itu atau ganti mengikuti domain), baru
-daftar Firebase. Lokasi mengganti ada di `mobile/README.md`.
+Package id aplikasi sudah diputuskan: **`com.baguspanji.monvps`**
+untuk Android (`applicationId`/`namespace`) dan iOS (bundle ID).
+Pendaftaran Firebase di langkah 5 harus memakai persis itu, karena
+package id permanen setelah upload Play Store pertama.
+
+> Bila sebelumnya kamu sudah mendaftarkan app Firebase dengan package
+> placeholder lama, daftarkan **app baru** dengan
+> `com.baguspanji.monvps`, unduh ulang `google-services.json` /
+> `GoogleService-Info.plist`, dan ganti file lama di `mobile/`.
+> File konfigurasi package lama tidak akan cocok dengan aplikasi
+> sekarang.
 
 ## Langkah 2 — Buat proyek Firebase
 
@@ -82,6 +87,7 @@ Ringkasan hak akses dari rules tersebut (default: semua ditolak):
 | `nodes/{nodeId}/alerts` | penuh | baca; tulis/hapus per alert | — |
 | `devices` | penuh | baca daftar; hanya boleh menghapus (token mati) | — |
 | `commands/testPush` | penuh | baca + tulis/hapus (klaim perintah) | — |
+| `nodes/{nodeId}/commands/{commandId}` (restart) | penuh (menulis perintah `pending`) | baca; hanya mengubah `status`/`result_message`/`claimed_at`/`completed_at` (transisi maju saja) dan menghapus riwayat selesai | — |
 | `agentAccess/{agentUid}` | buat/ubah/hapus hanya miliknya; baca miliknya | baca pemetaan dirinya saja | — |
 
 Catatan jujur: rules ini sudah diperiksa manual dan JSON-nya valid,
@@ -91,11 +97,12 @@ berhak tidak boleh bisa membaca `users/{uid}` kamu.
 
 ## Langkah 5 — Daftarkan aplikasi Android/iOS
 
-1. **Project settings > Add app > Android**: package name sesuai
-   keputusan langkah 1. Unduh `google-services.json`, letakkan di
+1. **Project settings > Add app > Android**: package name
+   `com.baguspanji.monvps` (langkah 1). Unduh `google-services.json`, letakkan di
    `mobile/android/app/google-services.json`. Plugin Gradle
    google-services aktif otomatis hanya bila file ini ada.
-2. iOS (bila dipakai): **Add app > iOS**, bundle ID sesuai, unduh
+2. iOS (bila dipakai): **Add app > iOS**, bundle ID
+   `com.baguspanji.monvps`, unduh
    `GoogleService-Info.plist` ke `mobile/ios/Runner/`, aktifkan
    capability Push Notifications + Background Modes (remote
    notifications) di Xcode, dan unggah kunci APNs `.p8` di
@@ -137,6 +144,11 @@ OWNER_UID=<UID owner>
 NODE_ID=vps-utama
 NODE_NAME=VPS Utama
 FCM_SERVICE_ACCOUNT_FILE=/opt/vps-monitor-agent/fcm-service-account.json
+# Opsional restart container (default: diizinkan, polling 5 dtk, TTL 120 dtk):
+# ALLOW_CONTAINER_RESTART=true
+# COMMAND_POLL_SECONDS=5
+# COMMAND_TTL_SECONDS=120
+# RESTART_TIMEOUT_SECONDS=10
 ```
 
 Build dan pasang sebagai systemd (detail di `agent/README.md`):
@@ -169,7 +181,15 @@ ditolak rules.
 3. Uji alert sungguhan: matikan satu container uji
    (`docker stop <container>`) dan tunggu push "Container mati: ..."
    plus alert aktif di tab Alert; nyalakan lagi untuk kabar pulih.
-4. Uji offline: hentikan agent (`sudo systemctl stop
+4. Uji restart container: di detail node, ketuk **Restart** pada
+   container uji yang running, konfirmasi, dan perhatikan status
+   inline berubah Menunggu agent → Me-restart → Berhasil (agent
+   mem-polling perintah tiap `COMMAND_POLL_SECONDS`, default 5
+   detik). Perintah yang tidak dieksekusi dalam
+   `COMMAND_TTL_SECONDS` (default 120) kedaluwarsa dan tidak
+   dijalankan. Matikan fitur ini per VPS dengan
+   `ALLOW_CONTAINER_RESTART=false` di `agent/.env`.
+5. Uji offline: hentikan agent (`sudo systemctl stop
    vps-monitor-agent`), tunggu >90 detik, buka aplikasi — node tampil
    offline dengan "terakhir terlihat ...". Ingat: **tidak ada push**
    untuk kejadian ini, sesuai batas arsitektur Spark tanpa server.
@@ -184,6 +204,12 @@ ditolak rules.
   `agentAccess` (cek UID agent yang dimasukkan saat tambah node).
 - **Agent gagal login** — provider Email/Password belum aktif, atau
   `FIREBASE_API_KEY`/email/kata sandi agent salah.
+- **Restart container gagal / perintah ditolak rules** — rules di
+  Firebase Console harus versi terbaru dari repo (path
+  `nodes/{nodeId}/commands`); tempel ulang
+  `firebase/database.rules.json` lalu Publish. Cek juga
+  `ALLOW_CONTAINER_RESTART` di `agent/.env` dan log `[command]`
+  agent.
 - **Push tidak tiba tapi alert tampil di aplikasi** — service account
   belum terpasang di VPS, izin notifikasi aplikasi ditolak, atau
   toggle push di Pengaturan mati. Cek log agent untuk baris push.
