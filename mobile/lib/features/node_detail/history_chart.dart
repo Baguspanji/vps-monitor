@@ -43,13 +43,20 @@ class HistoryChart extends StatelessWidget {
     }
 
     final last = points.last;
-    final withDate = range == '7d';
+    final middle = points[points.length ~/ 2];
+    final withDate = range == '7d' || range == '24h';
+    final rangeLabel = switch (range) {
+      '6h' => '6 jam terakhir',
+      '24h' => '24 jam terakhir',
+      '7d' => '7 hari terakhir',
+      _ => '1 jam terakhir',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          spacing: 16,
-          runSpacing: 6,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             _Legend(
               color: AppColors.emerald,
@@ -96,6 +103,12 @@ class HistoryChart extends StatelessWidget {
                 style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
               ),
               Text(
+                middle.timestamp == null
+                    ? ''
+                    : formatChartTime(middle.timestamp!, withDate: withDate),
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              ),
+              Text(
                 points.last.timestamp == null
                     ? ''
                     : formatChartTime(
@@ -106,6 +119,12 @@ class HistoryChart extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Rentang $rangeLabel · sumbu tegak 0–100% · nilai legend '
+          'adalah sampel terakhir.',
+          style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
         ),
       ],
     );
@@ -125,23 +144,44 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 14,
-          height: 3.5,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(999),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 14,
+            height: 3.5,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(999),
+            ),
           ),
-        ),
-        const SizedBox(width: 7),
-        Text(
-          '$label $value',
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-        ),
-      ],
+          const SizedBox(width: 7),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -178,7 +218,7 @@ class _ChartPainter extends CustomPainter {
       final text = TextPainter(
         text: TextSpan(
           text: '$level%',
-          style: TextStyle(fontSize: 10.5, color: labelColor),
+          style: TextStyle(fontSize: 11, color: labelColor),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

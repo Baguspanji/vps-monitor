@@ -72,7 +72,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget build(BuildContext context) {
     final nodesAsync = ref.watch(nodesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            BrandLogo(size: 32),
+            SizedBox(width: 10),
+            Text('VPS Monitor'),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showAddNodeDialog(context),
         backgroundColor: Theme.of(context).colorScheme.primary,
@@ -123,10 +131,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
-                _SummaryRow(nodes: sorted),
-                const SizedBox(height: 16),
-                for (final node in sorted) ...[
-                  _NodeCard(node: node),
+                FadeSlideIn(child: _SummaryHeader(nodes: sorted)),
+                const SizedBox(height: 18),
+                const SectionTitle('Node', icon: LucideIcons.server),
+                for (var i = 0; i < sorted.length; i++) ...[
+                  FadeSlideIn(
+                    index: i + 1,
+                    child: _NodeCard(node: sorted[i]),
+                  ),
                   const SizedBox(height: 12),
                 ],
               ],
@@ -138,8 +150,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.nodes});
+/// Header ringkasan: node online/total, container jalan, alert aktif.
+class _SummaryHeader extends StatelessWidget {
+  const _SummaryHeader({required this.nodes});
 
   final List<VpsNode> nodes;
 
@@ -147,80 +160,142 @@ class _SummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final online = nodes.where((n) => n.online).length;
     final containers = nodes.fold(0, (sum, n) => sum + n.containerRunning);
+    final containersTotal = nodes.fold(0, (sum, n) => sum + n.containerTotal);
     final alerts = nodes.fold(0, (sum, n) => sum + n.activeAlerts);
-    return Row(
-      children: [
-        _Stat(
-          icon: LucideIcons.server,
-          label: 'Node online',
-          value: '$online/${nodes.length}',
-          color: AppColors.emerald,
+    final allOnline = online == nodes.length;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF16233B), AppColors.slate900, Color(0xFF06231F)],
         ),
-        const SizedBox(width: 10),
-        _Stat(
-          icon: LucideIcons.container,
-          label: 'Container jalan',
-          value: '$containers',
-          color: AppColors.teal,
-        ),
-        const SizedBox(width: 10),
-        _Stat(
-          icon: LucideIcons.bellRing,
-          label: 'Alert aktif',
-          value: '$alerts',
-          color: alerts > 0 ? AppColors.red : AppColors.slate500,
-        ),
-      ],
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'RINGKASAN',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                        color: AppColors.tealBright,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '$online dari ${nodes.length} node online',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      alerts > 0
+                          ? '$alerts alert aktif perlu perhatian.'
+                          : allOnline
+                          ? 'Semua node sehat, tidak ada alert aktif.'
+                          : 'Tidak ada alert aktif.',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.slate300,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PulseDot(
+                color: allOnline
+                    ? AppColors.tealBright
+                    : (online == 0 ? AppColors.red : AppColors.amber),
+                pulsing: online > 0,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.12)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _HeaderStat(
+                icon: LucideIcons.server,
+                value: '$online/${nodes.length}',
+                label: 'Node online',
+              ),
+              _HeaderStat(
+                icon: LucideIcons.container,
+                value: '$containers/$containersTotal',
+                label: 'Container jalan',
+              ),
+              _HeaderStat(
+                icon: LucideIcons.bellRing,
+                value: '$alerts',
+                label: 'Alert aktif',
+                valueColor: alerts > 0 ? const Color(0xFFFCA5A5) : null,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({
+class _HeaderStat extends StatelessWidget {
+  const _HeaderStat({
     required this.icon,
-    required this.label,
     required this.value,
-    required this.color,
+    required this.label,
+    this.valueColor,
   });
 
   final IconData icon;
-  final String label;
   final String value;
-  final Color color;
+  final String label;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(height: 8),
+              Icon(icon, size: 15, color: AppColors.tealBright),
+              const SizedBox(width: 6),
               Text(
                 value,
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.5,
-                  color: scheme.onSurfaceVariant,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: valueColor ?? Colors.white,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11.5, color: AppColors.slate400),
+          ),
+        ],
       ),
     );
   }
@@ -256,13 +331,19 @@ class _NodeCard extends StatelessWidget {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(12),
+                      color: node.online
+                          ? scheme.primaryContainer.withValues(alpha: 0.55)
+                          : scheme.surfaceContainerHighest.withValues(
+                              alpha: 0.6,
+                            ),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: Icon(
-                      LucideIcons.server,
+                      node.online ? LucideIcons.server : LucideIcons.serverOff,
                       size: 21,
-                      color: scheme.primary,
+                      color: node.online
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -298,6 +379,13 @@ class _NodeCard extends StatelessWidget {
                   StatusChip(
                     label: node.online ? 'Online' : 'Offline',
                     color: node.online ? AppColors.emerald : AppColors.slate500,
+                    pulse: node.online,
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ],
               ),
@@ -386,9 +474,13 @@ class _MetaItem extends StatelessWidget {
       children: [
         Icon(icon, size: 15, color: scheme.onSurfaceVariant),
         const SizedBox(width: 6),
-        Text(
-          text,
-          style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+          ),
         ),
       ],
     );

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_info.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/push_service.dart';
@@ -78,7 +79,7 @@ class SettingsScreen extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          const SectionTitle('Akun owner'),
+          const SectionTitle('Akun', icon: LucideIcons.mail),
           Card(
             child: Column(
               children: [
@@ -110,7 +111,7 @@ class SettingsScreen extends ConsumerWidget {
             style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 22),
-          const SectionTitle('Tampilan'),
+          const SectionTitle('Tampilan', icon: LucideIcons.sun),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -140,11 +141,12 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 22),
-          const SectionTitle('Notifikasi push'),
+          const SectionTitle('Notifikasi push', icon: LucideIcons.bellRing),
           const _PushCard(),
           const SizedBox(height: 22),
           SectionTitle(
             'Node',
+            icon: LucideIcons.server,
             trailing: TextButton.icon(
               onPressed: () => showAddNodeDialog(context),
               icon: const Icon(LucideIcons.plus, size: 16),
@@ -219,6 +221,49 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
           ),
+          const SizedBox(height: 22),
+          const SectionTitle('Tentang', icon: LucideIcons.info),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const BrandLogo(size: 52),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          appName,
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Versi $appVersion ($appBuild)',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          appPackageId,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 26),
           OutlinedButton.icon(
             onPressed: () => _logout(context, ref),
@@ -257,8 +302,16 @@ class _SettingRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 14),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Icon(icon, size: 19, color: scheme.primary),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,12 +413,21 @@ class _NodeRowState extends ConsumerState<_NodeRow> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
-          Icon(
-            LucideIcons.server,
-            size: 20,
-            color: node.online ? AppColors.emerald : scheme.onSurfaceVariant,
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: (node.online ? AppColors.emerald : scheme.onSurfaceVariant)
+                  .withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Icon(
+              node.online ? LucideIcons.server : LucideIcons.serverOff,
+              size: 19,
+              color: node.online ? AppColors.emerald : scheme.onSurfaceVariant,
+            ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

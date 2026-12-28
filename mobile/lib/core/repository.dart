@@ -4,7 +4,7 @@
 /// Aplikasi tidak lagi bicara ke server sendiri: mobile langsung
 /// Firebase Auth + listener RTDB. Kontrak path persis:
 /// ```
-/// users/{ownerUid}/nodes/{nodeId}/meta|latest|history|alerts
+/// users/{ownerUid}/nodes/{nodeId}/meta|latest|history|alerts|commands
 /// users/{ownerUid}/devices/{sha256(token)} {token, platform, updated_at}
 /// users/{ownerUid}/commands/testPush {requested_at, requested_by}
 /// agentAccess/{agentUid} {owner_uid, node_id}
@@ -13,6 +13,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
@@ -96,6 +97,20 @@ abstract interface class VpsRepository {
 
   /// Minta agent mengirim notifikasi uji lewat `commands/testPush`.
   Future<void> requestTestPush(String ownerUid);
+
+  /// Stream perintah restart satu node
+  /// (`nodes/{nodeId}/commands`), terbaru dulu.
+  Stream<List<ContainerCommand>> watchCommands(String ownerUid, String nodeId);
+
+  /// Tulis perintah restart container ke
+  /// `nodes/{nodeId}/commands/{commandId}` dengan status `pending`;
+  /// agent yang menjalankannya. Mengembalikan commandId yang ditulis.
+  /// Error (rules menolak/jaringan) dilempar sebagai [AppException].
+  Future<String> requestContainerRestart({
+    required String ownerUid,
+    required String nodeId,
+    required ContainerInfo container,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -105,6 +120,20 @@ abstract interface class VpsRepository {
 /// deviceKey = sha256 hex dari token FCM.
 String deviceKeyForToken(String token) =>
     sha256.convert(utf8.encode(token)).toString();
+
+final _commandRandom = Random.secure();
+
+/// commandId unik perintah restart: timestamp + acak, mis.
+/// `cmd-1767000000000-a1b2c3d4`. Aman sebagai kunci RTDB.
+String newCommandId({DateTime? now, Random? random}) {
+  final millis = (now ?? DateTime.now()).millisecondsSinceEpoch;
+  final rng = random ?? _commandRandom;
+  final suffix = List.generate(
+    8,
+    (_) => rng.nextInt(16).toRadixString(16),
+  ).join();
+  return 'cmd-$millis-$suffix';
+}
 
 /// Slug nodeId dari nama bebas, mis. "VPS Jakarta 1" -> "vps-jakarta-1".
 String slugifyNodeId(String name) {
@@ -443,4 +472,34 @@ class FirebaseVpsRepository implements VpsRepository {
         .child('commands/testPush')
         .set({'requested_at': ServerValue.timestamp, 'requested_by': ownerUid}),
   );
+
+  @override
+  Stream<List<ContainerCommand>> watchCommands(
+    String ownerUid,
+    String nodeId,
+  ) => _guardStream(
+    _nodeRef(ownerUid, nodeId)
+        .child('commands')
+        .onValue
+        .map((event) => parseCommands(event.snapshot.value)),
+  );
+
+  @override
+  Future<String> requestContainerRestart({
+    required String ownerUid,
+    required String nodeId,
+    required ContainerInfo container,
+  }) async {
+    final commandId = newCommandId();
+    await _guard(
+      () => _nodeRef(ownerUid, nodeId).child('commands/$commandId').set({
+        'action': 'restart',
+        'container_id': container.id,
+        'container_name': container.name,
+        'requested_at': ServerValue.timestamp,
+        'status': 'pending',
+      }),
+    );
+    return commandId;
+  }
 }

@@ -80,6 +80,27 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                       setState(() => _showActive = s.first),
                 ),
               ),
+              if (_showActive && active.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Row(
+                    children: [
+                      StatusChip(
+                        label:
+                            '${active.where((a) => a.isCritical).length} kritis',
+                        color: AppColors.red,
+                        icon: LucideIcons.octagonAlert,
+                      ),
+                      const SizedBox(width: 8),
+                      StatusChip(
+                        label:
+                            '${active.where((a) => !a.isCritical).length} peringatan',
+                        color: AppColors.amber,
+                        icon: LucideIcons.triangleAlert,
+                      ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: _pullRefresh,
@@ -109,7 +130,10 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                           itemCount: shown.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: 10),
-                          itemBuilder: (_, i) => _AlertCard(alert: shown[i]),
+                          itemBuilder: (_, i) => FadeSlideIn(
+                            index: i,
+                            child: _AlertCard(alert: shown[i]),
+                          ),
                         ),
                 ),
               ),
@@ -160,133 +184,153 @@ class _AlertCardState extends ConsumerState<_AlertCard> {
   Widget build(BuildContext context) {
     final alert = widget.alert;
     final scheme = Theme.of(context).colorScheme;
-    final color = alert.isCritical ? AppColors.red : AppColors.amber;
+    final color = alert.active
+        ? (alert.isCritical ? AppColors.red : AppColors.amber)
+        : AppColors.slate500;
     final time = alert.active ? alert.since : (alert.resolvedAt ?? alert.since);
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    alert.isCritical
-                        ? LucideIcons.octagonAlert
-                        : LucideIcons.triangleAlert,
-                    size: 20,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        alert.displayTitle,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.35,
+            // Aksen tingkat keparahan di tepi kiri kartu.
+            Container(width: 4, color: color),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            !alert.active
+                                ? LucideIcons.circleCheck
+                                : alert.isCritical
+                                ? LucideIcons.octagonAlert
+                                : LucideIcons.triangleAlert,
+                            size: 20,
+                            color: alert.active ? color : AppColors.emerald,
+                          ),
                         ),
-                      ),
-                      if (alert.message.isNotEmpty &&
-                          alert.message != alert.displayTitle) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          alert.message,
-                          style: TextStyle(
-                            fontSize: 13,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                alert.displayTitle,
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.35,
+                                ),
+                              ),
+                              if (alert.message.isNotEmpty &&
+                                  alert.message != alert.displayTitle) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  alert.message,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: scheme.onSurfaceVariant,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 4),
+                              Text(
+                                [
+                                  if (alert.nodeName.isNotEmpty) alert.nodeName,
+                                  if (alert.target.isNotEmpty) alert.target,
+                                  relativeTime(time),
+                                ].join(' · '),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        StatusChip(
+                          label: alert.isCritical ? 'Kritis' : 'Peringatan',
+                          color: alert.isCritical
+                              ? AppColors.red
+                              : AppColors.amber,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (alert.kind.isNotEmpty)
+                          StatusChip(
+                            label: alert.kind,
                             color: scheme.onSurfaceVariant,
-                            height: 1.35,
+                            icon: LucideIcons.info,
+                          ),
+                        if (!alert.active)
+                          const StatusChip(
+                            label: 'Selesai',
+                            color: AppColors.emerald,
+                            icon: LucideIcons.check,
+                          ),
+                        if (alert.isAcknowledged)
+                          const StatusChip(
+                            label: 'Sudah dibaca',
+                            color: AppColors.slate500,
+                            icon: LucideIcons.checkCheck,
+                          ),
+                        Text(
+                          formatDateTime(time),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          if (alert.nodeName.isNotEmpty) alert.nodeName,
-                          if (alert.target.isNotEmpty) alert.target,
-                          relativeTime(time),
-                        ].join(' · '),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant,
+                    ),
+                    if (alert.active && !alert.isAcknowledged) ...[
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: OutlinedButton.icon(
+                          onPressed: _acking ? null : _ack,
+                          icon: _acking
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.checkCheck, size: 17),
+                          label: const Text('Tandai dibaca'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                          ),
                         ),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                StatusChip(
-                  label: alert.isCritical ? 'Kritis' : 'Peringatan',
-                  color: color,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (alert.kind.isNotEmpty)
-                  StatusChip(
-                    label: alert.kind,
-                    color: scheme.onSurfaceVariant,
-                    icon: LucideIcons.info,
-                  ),
-                if (!alert.active)
-                  const StatusChip(
-                    label: 'Selesai',
-                    color: AppColors.emerald,
-                    icon: LucideIcons.check,
-                  ),
-                if (alert.isAcknowledged)
-                  const StatusChip(
-                    label: 'Sudah dibaca',
-                    color: AppColors.slate500,
-                    icon: LucideIcons.checkCheck,
-                  ),
-                Text(
-                  formatDateTime(time),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            if (alert.active && !alert.isAcknowledged) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
-                  onPressed: _acking ? null : _ack,
-                  icon: _acking
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(LucideIcons.checkCheck, size: 17),
-                  label: const Text('Tandai dibaca'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                  ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ],
         ),
       ),

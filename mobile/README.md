@@ -1,13 +1,15 @@
 # VPS Monitor (mobile)
 
 Aplikasi Flutter untuk memantau VPS dan container Docker: dashboard node
-(CPU/RAM/Disk, online/offline dari `latest.ts` ambang 90 detik, container
-jalan/total, badge alert aktif), detail node dengan grafik riwayat
-1 jam–7 hari dan daftar container, alert gabungan semua node
-(aktif/riwayat + tandai dibaca), notifikasi push FCM, serta pengaturan
-(akun + UID owner, tema, status/toggle push + notifikasi uji,
-tambah/hapus node, keluar). Bahasa UI: Bahasa Indonesia. Tema
-slate + emerald terang/gelap, ikon Lucide.
+(header ringkasan node online/total + alert aktif, CPU/RAM/Disk,
+online/offline dari `latest.ts` ambang 90 detik, container jalan/total,
+badge alert aktif), detail node dengan grafik riwayat 1 jam–7 hari,
+daftar container, dan **restart container** dari aplikasi, alert
+gabungan semua node (aktif/riwayat + tandai dibaca), notifikasi push
+FCM, serta pengaturan (akun + UID owner, tema, status/toggle push +
+notifikasi uji, tambah/hapus node, tentang/versi, keluar). Bahasa UI:
+Bahasa Indonesia. Tema slate + emerald terang/gelap, ikon Lucide.
+Versi saat ini **2.1.0+4**, package id final **`com.baguspanji.monvps`**.
 
 ## Arsitektur: Firebase, tanpa server sendiri
 
@@ -31,6 +33,16 @@ Backend-nya Firebase Spark:
     tombol notifikasi uji menulis ini; agent online mengirim push uji
     maksimal ~1 interval agent (30 detik), dan hanya bila FCM
     terkonfigurasi di VPS tersebut
+  - `users/{ownerUid}/nodes/{nodeId}/commands/{commandId}` — perintah
+    restart container: mobile menulis
+    `{action: "restart", container_id, container_name, requested_at,
+    status: "pending"}` (commandId unik timestamp + acak); agent
+    memperbarui `status` menjadi `running` lalu
+    `done`/`failed`/`expired` beserta `result_message`, `claimed_at`,
+    dan `completed_at`. Status tampil inline di baris container;
+    tombol nonaktif selama pending/running, node offline, atau
+    container tidak berjalan. Perintah aktif tanpa respons agent
+    lebih dari 2 menit ditampilkan kedaluwarsa oleh UI.
   - `agentAccess/{agentUid}` `{owner_uid, node_id}` — ditulis saat
     tambah node (bersama `meta`), dihapus saat node dihapus
 - **FCM** — agent mengirim push alert langsung; foreground ditampilkan
@@ -64,46 +76,47 @@ menampilkan potongan `agent/.env` siap salin
 Catatan jaringan: semua koneksi Firebase lewat https/wss, jadi
 cleartext Android dan `NSAllowsArbitraryLoads` iOS sudah dicabut.
 
-## ⚠️ Placeholder package id — keputusan Keith sebelum daftar Firebase
+## Package id final: `com.baguspanji.monvps`
 
-Package id saat ini adalah **contoh/placeholder**, bukan keputusan final:
+Package id adalah **keputusan final Keith** (bukan placeholder lagi),
+sama untuk Android dan iOS:
 
-- Android `applicationId` / `namespace`: `id.keith.vps_monitor`
-  (`android/app/build.gradle.kts`, juga folder Kotlin `MainActivity`).
-- iOS bundle id: `id.keith.vpsMonitor`
-  (`ios/Runner.xcodeproj/project.pbxproj`).
+- Android `applicationId` / `namespace`: `com.baguspanji.monvps`
+  (`android/app/build.gradle.kts`, folder Kotlin
+  `android/app/src/main/kotlin/com/baguspanji/monvps/`).
+- iOS bundle id: `com.baguspanji.monvps` (semua konfigurasi +
+  RunnerTests `com.baguspanji.monvps.RunnerTests`,
+  `ios/Runner.xcodeproj/project.pbxproj`).
 
 Nama paket ini **permanen setelah AAB pertama diunggah ke Play Console**
-(tidak bisa diganti tanpa membuat listing aplikasi baru).
+(tidak bisa diganti tanpa membuat listing aplikasi baru), dan
+pendaftaran aplikasi Android/iOS di Firebase harus memakai id final
+ini **sama persis**.
 
-> ⚠️ **Putuskan package id final DULU, baru daftar Firebase.**
-> Pendaftaran aplikasi Android/iOS di Firebase harus memakai package id /
-> bundle id final yang **sama persis** dengan yang dipakai aplikasi
-> (`id.keith.vps_monitor` / `id.keith.vpsMonitor` saat ini masih
-> placeholder, belum keputusan Keith). Bila package id diganti setelah
-> `google-services.json` dibuat, file itu tidak cocok dan
-> Auth/RTDB/FCM tidak bekerja — harus daftar ulang aplikasi di Firebase
-> dan mengunduh file baru. Jadi urutannya: (1) Keith memutuskan package
-> id final, (2) ganti di proyek bila perlu, (3) baru daftarkan ke
-> Firebase dengan id tersebut.
+> ⚠️ **Bila sebelumnya sudah terlanjur mendaftar Firebase dengan
+> package placeholder lama**, file `google-services.json` /
+> `GoogleService-Info.plist` lama tidak cocok dengan package final:
+> daftarkan ulang aplikasi Android/iOS di Firebase Console dengan
+> `com.baguspanji.monvps`, unduh ulang kedua file itu, dan ganti file
+> lama sebelum build. Tanpa itu Auth/RTDB/FCM tidak bekerja.
 
-Keith perlu memutuskan sebelum unggah pertama dan sebelum pendaftaran
-Firebase: tetap memakai `id.keith.vps_monitor` atau mengganti mengikuti
-domain perusahaan. Jangan menganggap placeholder ini sudah final.
-
-Label aplikasi sudah `VPS Monitor` (AndroidManifest + Info.plist).
+Label aplikasi `VPS Monitor` (AndroidManifest + Info.plist). Logo
+aplikasi: monitor + denyut pulse emerald-teal di squircle slate gelap
+(sumber vektor `assets/logo/logo.svg`; semua PNG launcher/adaptive/
+iOS/Play Store dibuat `tools/generate_icons.py`, lihat bagian Logo).
 
 ## Konfigurasi Firebase & push (FCM)
 
 Kode Firebase Auth/RTDB/FCM sudah lengkap, tetapi **tanpa file
 konfigurasi aplikasi menampilkan layar status** (lihat di atas) dan
 tidak ada file Firebase di repo ini. Mengaktifkannya adalah langkah
-manual Keith (lihat peringatan package id di atas dulu):
+manual Keith:
 
-1. Putuskan package id final (lihat di atas).
-2. Daftarkan aplikasi Android/iOS di Firebase Console dengan package id /
-   bundle id final tersebut; aktifkan Authentication (Email/Password)
-   dan Realtime Database.
+1. Daftarkan aplikasi Android/iOS di Firebase Console dengan package id
+   final `com.baguspanji.monvps` (bila sebelumnya terdaftar dengan
+   package placeholder lama, daftar ulang + unduh ulang file
+   konfigurasinya — lihat bagian package id di atas).
+2. Aktifkan Authentication (Email/Password) dan Realtime Database.
 3. Letakkan file unduhan di tempatnya (keduanya sudah di-`.gitignore`,
    tidak ikut Git/ZIP):
    - Android: `android/app/google-services.json`
@@ -150,7 +163,9 @@ lib/
   main.dart                  # init Firebase best-effort, routing
                              # config/login/shell, tap push
   core/
-    theme.dart               # tema slate+emerald terang/gelap
+    app_info.dart            # nama/versi/package id untuk tampilan
+    theme.dart               # tema slate+emerald terang/gelap + token
+                             # spacing/radius/tipografi
     format.dart              # bytes/bps/uptime/waktu relatif (ID)
     models.dart              # model + parsing toleran kontrak RTDB
                              # (containers list/map, online 90 dtk)
@@ -159,7 +174,8 @@ lib/
     providers.dart           # auth stream, nodes/alerts/detail/history
                              # stream, tema, tab, push controller
     push_service.dart        # PushService (FCM + notifikasi lokal)
-    widgets.dart             # MetricBar, chip, empty/error/skeleton
+    widgets.dart             # BrandLogo, PulseDot, FadeSlideIn,
+                             # MetricBar, chip, empty/error/skeleton
   features/
     auth/login_screen.dart   # masuk/daftar + layar status konfigurasi
     dashboard/dashboard_screen.dart
@@ -169,11 +185,21 @@ lib/
     nodes/add_node_dialog.dart  # tambah node + potongan agent/.env
     home/home_shell.dart     # navigasi bawah + badge alert
 test/
-  fakes.dart                 # fake auth/repository/push (stream)
-  models_test.dart           # parsing RTDB, online, slug, helper
+  fakes.dart                 # fake auth/repository/push (stream,
+                             # termasuk perintah restart)
+  models_test.dart           # parsing RTDB, online, slug, perintah
+                             # restart, helper
   format_test.dart           # format helper
-  widget_test.dart           # dashboard/login/daftar/config/alert/settings
+  widget_test.dart           # dashboard/login/daftar/config/alert/
+                             # settings + alur restart container
   push_test.dart             # status/toggle/registrasi push (fake)
+assets/logo/
+  logo.svg                   # sumber vektor logo
+  logo.png                   # logo in-app (transparan, 1024)
+tools/
+  generate_icons.py          # generator semua ikon dari konsep logo
+play-store/
+  icon-512.png               # ikon Play Store 512
 ```
 
 Paket: `flutter_riverpod`, `shared_preferences` (tema + toggle push),
@@ -193,6 +219,33 @@ Perilaku penting:
   subtree node + `agentAccess/{agent_uid}` terkait.
 - Error Firebase Auth/RTDB dipetakan ke pesan Bahasa Indonesia ringkas
   (salah kata sandi, email belum terdaftar, rules menolak, dll).
+- Restart container hanya untuk container berjalan di node online,
+  selalu lewat dialog konfirmasi (nama container + node + dampak
+  berhenti sesaat). Kegagalan menulis perintah (rules/jaringan)
+  ditampilkan di kartu container, bukan diam.
+
+## Logo & ikon
+
+Konsep: monitor dengan denyut pulse emerald-teal di squircle slate
+gelap, kaki monitor berupa tiga blok container, tanpa teks. Sumber
+vektor `assets/logo/logo.svg`; generator `tools/generate_icons.py`
+(PIL, bisa dijalankan ulang dari folder `mobile/`:
+`python3 tools/generate_icons.py`) menggambar programatis mengikuti
+geometri SVG dan menghasilkan:
+
+- `assets/logo/logo.png` (1024, transparan) — dipakai widget
+  `BrandLogo` di login, header dashboard, splash, dan
+  Pengaturan → Tentang.
+- Android: adaptive icon (foreground transparan + background gradien
+  di `drawable-*/`, XML `mipmap-anydpi-v26/ic_launcher{,_round}.xml`)
+  dan mipmap legacy `ic_launcher{,_round}.png` mdpi–xxxhdpi;
+  terpasang di AndroidManifest (`icon` + `roundIcon`).
+- iOS: `AppIcon.appiconset` semua ukuran + `Contents.json`
+  (full-bleed tanpa alpha; iOS yang memasker sudut).
+- `play-store/icon-512.png` untuk Play Console.
+
+Bila geometri logo diubah, sesuaikan SVG **dan** generatornya, lalu
+jalankan ulang generator.
 
 ## Verifikasi
 
@@ -211,15 +264,16 @@ proyek Firebase Keith dan perangkat asli.
 
 | Kebutuhan | File |
 |---|---|
-| Package id Android (placeholder, lihat di atas) | `android/app/build.gradle.kts` + folder `android/app/src/main/kotlin/...` |
-| Bundle id iOS (placeholder) | `ios/Runner.xcodeproj/project.pbxproj` |
+| Package id Android (final `com.baguspanji.monvps`) | `android/app/build.gradle.kts` + folder `android/app/src/main/kotlin/com/baguspanji/monvps/` |
+| Bundle id iOS (final `com.baguspanji.monvps`) | `ios/Runner.xcodeproj/project.pbxproj` |
 | Label aplikasi Android | `android/app/src/main/AndroidManifest.xml` |
 | Label aplikasi iOS | `ios/Runner/Info.plist` |
-| Warna tema | `lib/core/theme.dart` |
+| Warna tema + token desain | `lib/core/theme.dart` |
+| Versi tampil (Tentang) | `lib/core/app_info.dart` (samakan dengan `version:` di `pubspec.yaml`) |
 | Konfigurasi Firebase Android (dipasang manual, tidak ikut Git/ZIP) | `android/app/google-services.json` |
 | Konfigurasi Firebase iOS (dipasang manual + tambah ke target Runner di Xcode) | `ios/Runner/GoogleService-Info.plist` |
 | Capability push iOS | Xcode: Push Notifications + Background Modes (lihat bagian push) |
-| Ikon launcher | `android/app/src/main/res/mipmap-*`, `ios/Runner/Assets.xcassets/AppIcon.appiconset` (masih ikon bawaan Flutter) |
+| Logo/ikon launcher | `assets/logo/logo.svg` + `tools/generate_icons.py` (jalankan ulang; jangan edit PNG hasil satu-satu) |
 
 Signing rilis Android/iOS belum disiapkan; build rilis masih memakai
 signing debug bawaan dan belum bisa diunggah ke Play Store.

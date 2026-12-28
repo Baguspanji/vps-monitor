@@ -35,7 +35,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Package final keputusan Keith; sama persis dengan
+        // pendaftaran aplikasi di Firebase Console.
         applicationId = "com.baguspanji.monvps"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

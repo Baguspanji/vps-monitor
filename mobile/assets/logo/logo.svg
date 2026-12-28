@@ -1,0 +1,47 @@
+<!--
+  Logo VPS Monitor (com.baguspanji.monvps) — sumber vektor.
+  Konsep: monitor dengan denyut pulse emerald-teal di squircle slate
+  gelap; kaki monitor berupa tiga blok container. Tanpa teks, terbaca
+  di ukuran kecil. PNG turunan dibuat oleh tools/generate_icons.py
+  (gambar programatis PIL mengikuti geometri file ini) — bila geometri
+  di sini diubah, sesuaikan juga generatornya lalu jalankan ulang.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16233B"/>
+      <stop offset="0.55" stop-color="#0F172A"/>
+      <stop offset="1" stop-color="#06231F"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset="1" stop-color="#0D9488"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#10B981" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Squircle slate gelap -->
+  <rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <circle cx="512" cy="440" r="380" fill="url(#glow)"/>
+
+  <!-- Layar monitor -->
+  <rect x="182" y="208" width="660" height="450" rx="60"
+        fill="#1E293B" stroke="url(#accent)" stroke-width="28"/>
+
+  <!-- Denyut pulse -->
+  <polyline points="272,433 398,433 460,318 550,552 612,433 752,433"
+            fill="none" stroke="#34D399" stroke-width="38"
+            stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="752" cy="433" r="22" fill="#2DD4BF"/>
+
+  <!-- Leher monitor -->
+  <rect x="472" y="670" width="80" height="56" fill="#475569"/>
+
+  <!-- Kaki: tiga blok container -->
+  <rect x="340" y="724" width="104" height="48" rx="15" fill="#059669"/>
+  <rect x="460" y="724" width="104" height="48" rx="15" fill="#0D9488"/>
+  <rect x="580" y="724" width="104" height="48" rx="15" fill="#14B8A6"/>
+</svg>

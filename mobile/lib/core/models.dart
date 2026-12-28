@@ -10,6 +10,9 @@
 ///   {cpu_percent, mem_percent, disk_percent, net_rx_bps, net_tx_bps}
 /// users/{ownerUid}/nodes/{nodeId}/alerts/{alertKey}
 ///   {kind, target, title, message, active, since, resolved_at, acked_at}
+/// users/{ownerUid}/nodes/{nodeId}/commands/{commandId}
+///   {action, container_id, container_name, requested_at, status,
+///    result_message, claimed_at, completed_at}
 /// ```
 /// Semua waktu epoch millis. Parsing toleran: angka boleh int/double/
 /// string, bool boleh string, dan `containers` boleh List maupun Map
@@ -425,4 +428,107 @@ List<HistoryPoint> downsampleHistory(
   ];
   if (result.last.tsMillis != points.last.tsMillis) result.add(points.last);
   return result;
+}
+
+/// Perintah ke agent di `nodes/{nodeId}/commands/{commandId}`.
+///
+/// Mobile menulis `{action: "restart", container_id, container_name,
+/// requested_at, status: "pending"}`; agent memperbarui `status`
+/// menjadi `running` lalu `done`/`failed`/`expired` beserta
+/// `result_message`, `claimed_at`, dan `completed_at`.
+class ContainerCommand {
+  const ContainerCommand({
+    required this.id,
+    this.action = '',
+    this.containerId = '',
+    this.containerName = '',
+    this.requestedAtMillis = 0,
+    this.status = '',
+    this.resultMessage = '',
+    this.claimedAtMillis = 0,
+    this.completedAtMillis = 0,
+  });
+
+  factory ContainerCommand.fromRtdb(String id, Object? value) {
+    final json = asRtdbMap(value);
+    return ContainerCommand(
+      id: id,
+      action: _str(json['action']),
+      containerId: _str(json['container_id']),
+      containerName: _str(json['container_name']),
+      requestedAtMillis: _int(json['requested_at']),
+      status: _str(json['status']),
+      resultMessage: _str(json['result_message']),
+      claimedAtMillis: _int(json['claimed_at']),
+      completedAtMillis: _int(json['completed_at']),
+    );
+  }
+
+  final String id;
+  final String action;
+  final String containerId;
+  final String containerName;
+  final int requestedAtMillis;
+
+  /// pending | running | done | failed | expired (dari agent).
+  final String status;
+  final String resultMessage;
+  final int claimedAtMillis;
+  final int completedAtMillis;
+
+  bool get isPending => status == 'pending';
+  bool get isRunning => status == 'running';
+  bool get isDone => status == 'done';
+  bool get isFailed => status == 'failed';
+  bool get isExpired => status == 'expired';
+
+  /// Masih menunggu/dijalankan agent (tombol restart nonaktif).
+  bool get isActive => isPending || isRunning;
+
+  DateTime? get requestedAt => millisToDateTime(requestedAtMillis);
+  DateTime? get completedAt => millisToDateTime(completedAtMillis);
+
+  /// Perintah aktif yang sudah terlalu lama tanpa respons agent:
+  /// UI menampilkannya sebagai kedaluwarsa (agent juga menulis
+  /// status `expired` sendiri; ini jaring pengaman bila agent mati).
+  bool isStaleAt(DateTime now, {Duration timeout = commandTimeout}) =>
+      isActive &&
+      requestedAtMillis > 0 &&
+      now.millisecondsSinceEpoch - requestedAtMillis > timeout.inMilliseconds;
+
+  bool matchesContainer(ContainerInfo container) {
+    if (containerId.isNotEmpty && container.id.isNotEmpty) {
+      return containerId == container.id;
+    }
+    return containerName.isNotEmpty && containerName == container.name;
+  }
+}
+
+/// Batas UI menunggu respons agent untuk satu perintah restart.
+const Duration commandTimeout = Duration(minutes: 2);
+
+/// Parse subtree `commands` satu node, terbaru dulu.
+List<ContainerCommand> parseCommands(Object? value) {
+  final map = asRtdbMap(value);
+  final commands =
+      map.entries
+          .map((e) => ContainerCommand.fromRtdb(e.key, e.value))
+          .where((c) => c.action.isEmpty || c.action == 'restart')
+          .toList()
+        ..sort((a, b) {
+          final byTime = b.requestedAtMillis.compareTo(a.requestedAtMillis);
+          return byTime != 0 ? byTime : b.id.compareTo(a.id);
+        });
+  return commands;
+}
+
+/// Perintah restart terbaru untuk satu container (null bila belum ada).
+ContainerCommand? latestCommandFor(
+  List<ContainerCommand> commands,
+  ContainerInfo container,
+) {
+  for (final command in commands) {
+    if (command.matchesContainer(container)) return command;
+  }
+  return null;
 }

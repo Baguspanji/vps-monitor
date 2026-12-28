@@ -31,8 +31,30 @@ abstract final class AppColors {
   }
 }
 
+/// Token jarak konsisten di semua layar (kelipatan 4).
+abstract final class AppSpacing {
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 20.0;
+  static const xxl = 24.0;
+
+  /// Padding halaman standar (kiri/kanan).
+  static const page = 16.0;
+}
+
+/// Token radius sudut konsisten.
+abstract final class AppRadius {
+  static const sm = 10.0;
+  static const md = 12.0;
+  static const lg = 14.0;
+  static const xl = 18.0;
+  static const pill = 999.0;
+}
+
 abstract final class AppTheme {
-  static const _radius = 14.0;
+  static const _radius = AppRadius.lg;
 
   static ThemeData light() {
     const scheme = ColorScheme(
@@ -225,6 +247,72 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
+      textTheme: TextTheme(
+        headlineSmall: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
+          color: scheme.onSurface,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+          color: scheme.onSurface,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
+        titleSmall: TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          height: 1.4,
+          color: scheme.onSurface,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12.5,
+          height: 1.4,
+          color: scheme.onSurfaceVariant,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.4,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: scheme.surfaceContainerLow,
+          foregroundColor: scheme.onSurfaceVariant,
+          selectedBackgroundColor: scheme.primaryContainer,
+          selectedForegroundColor: scheme.onPrimaryContainer,
+          side: BorderSide(color: scheme.outlineVariant),
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : scheme.outline,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.surfaceContainerHighest,
+        ),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
     );
   }
 }

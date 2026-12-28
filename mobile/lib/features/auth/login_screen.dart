@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_info.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -93,7 +94,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: _AppLogo()),
+                    const Center(child: BrandLogo(size: 84)),
                     const SizedBox(height: 20),
                     const Text(
                       'VPS Monitor',
@@ -113,130 +114,174 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 28),
-                    if (_error != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: scheme.errorContainer.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              LucideIcons.circleAlert,
-                              size: 18,
-                              color: scheme.error,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _error!,
-                                style: TextStyle(
-                                  color: scheme.onErrorContainer,
-                                  height: 1.35,
+                    FadeSlideIn(
+                      index: 1,
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_error != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: scheme.errorContainer.withValues(
+                                      alpha: 0.55,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.circleAlert,
+                                        size: 18,
+                                        color: scheme.error,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          _error!,
+                                          style: TextStyle(
+                                            color: scheme.onErrorContainer,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                              TextFormField(
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [AutofillHints.email],
+                                validator: _validateEmail,
+                                decoration: const InputDecoration(
+                                  labelText: 'Email',
+                                  hintText: 'anda@contoh.com',
+                                  prefixIcon: Icon(LucideIcons.mail, size: 19),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.email],
-                      validator: _validateEmail,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        hintText: 'anda@contoh.com',
-                        prefixIcon: Icon(LucideIcons.mail, size: 19),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscure,
-                      textInputAction: _registerMode
-                          ? TextInputAction.next
-                          : TextInputAction.done,
-                      autofillHints: [
-                        _registerMode
-                            ? AutofillHints.newPassword
-                            : AutofillHints.password,
-                      ],
-                      validator: _validatePassword,
-                      onFieldSubmitted: _registerMode ? null : (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: 'Kata sandi',
-                        prefixIcon: const Icon(LucideIcons.lock, size: 19),
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(() => _obscure = !_obscure),
-                          icon: Icon(
-                            _obscure ? LucideIcons.eye : LucideIcons.eyeOff,
-                            size: 19,
-                          ),
-                          tooltip: _obscure
-                              ? 'Tampilkan kata sandi'
-                              : 'Sembunyikan kata sandi',
-                        ),
-                      ),
-                    ),
-                    if (_registerMode) ...[
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _confirmController,
-                        obscureText: _obscure,
-                        textInputAction: TextInputAction.done,
-                        validator: (value) => value == _passwordController.text
-                            ? null
-                            : 'Konfirmasi kata sandi tidak sama.',
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: const InputDecoration(
-                          labelText: 'Ulangi kata sandi',
-                          prefixIcon: Icon(LucideIcons.lock, size: 19),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                    FilledButton(
-                      onPressed: _submitting ? null : _submit,
-                      child: _submitting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
+                              const SizedBox(height: 14),
+                              TextFormField(
+                                controller: _passwordController,
+                                obscureText: _obscure,
+                                textInputAction: _registerMode
+                                    ? TextInputAction.next
+                                    : TextInputAction.done,
+                                autofillHints: [
+                                  _registerMode
+                                      ? AutofillHints.newPassword
+                                      : AutofillHints.password,
+                                ],
+                                validator: _validatePassword,
+                                onFieldSubmitted: _registerMode
+                                    ? null
+                                    : (_) => _submit(),
+                                decoration: InputDecoration(
+                                  labelText: 'Kata sandi',
+                                  prefixIcon: const Icon(
+                                    LucideIcons.lock,
+                                    size: 19,
+                                  ),
+                                  suffixIcon: IconButton(
+                                    onPressed: () =>
+                                        setState(() => _obscure = !_obscure),
+                                    icon: Icon(
+                                      _obscure
+                                          ? LucideIcons.eye
+                                          : LucideIcons.eyeOff,
+                                      size: 19,
+                                    ),
+                                    tooltip: _obscure
+                                        ? 'Tampilkan kata sandi'
+                                        : 'Sembunyikan kata sandi',
+                                  ),
+                                ),
                               ),
-                            )
-                          : Text(_registerMode ? 'Daftar akun' : 'Masuk'),
-                    ),
-                    const SizedBox(height: 10),
-                    TextButton(
-                      onPressed: _submitting
-                          ? null
-                          : () => setState(() {
-                              _registerMode = !_registerMode;
-                              _error = null;
-                            }),
-                      child: Text(
-                        _registerMode
-                            ? 'Sudah punya akun? Masuk'
-                            : 'Belum punya akun? Daftar',
+                              if (_registerMode) ...[
+                                const SizedBox(height: 14),
+                                TextFormField(
+                                  controller: _confirmController,
+                                  obscureText: _obscure,
+                                  textInputAction: TextInputAction.done,
+                                  validator: (value) =>
+                                      value == _passwordController.text
+                                      ? null
+                                      : 'Konfirmasi kata sandi tidak sama.',
+                                  onFieldSubmitted: (_) => _submit(),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Ulangi kata sandi',
+                                    prefixIcon: Icon(
+                                      LucideIcons.lock,
+                                      size: 19,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 22),
+                              FilledButton(
+                                onPressed: _submitting ? null : _submit,
+                                child: _submitting
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.4,
+                                        ),
+                                      )
+                                    : Text(
+                                        _registerMode ? 'Daftar akun' : 'Masuk',
+                                      ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextButton(
+                                onPressed: _submitting
+                                    ? null
+                                    : () => setState(() {
+                                        _registerMode = !_registerMode;
+                                        _error = null;
+                                      }),
+                                child: Text(
+                                  _registerMode
+                                      ? 'Sudah punya akun? Masuk'
+                                      : 'Belum punya akun? Daftar',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Akun ini adalah akun owner Firebase. Agent di tiap '
-                      'VPS memakai akun agent tersendiri.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: scheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          LucideIcons.shieldCheck,
+                          size: 15,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            'Akun ini adalah akun owner Firebase. Agent '
+                            'di tiap VPS memakai akun agent tersendiri.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: scheme.onSurfaceVariant,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -245,27 +290,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _AppLogo extends StatelessWidget {
-  const _AppLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 68,
-      height: 68,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.emerald, AppColors.teal],
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: const Icon(LucideIcons.activity, size: 34, color: Colors.white),
     );
   }
 }
@@ -290,7 +314,7 @@ class FirebaseNotConfiguredScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: _AppLogo()),
+                  const Center(child: BrandLogo(size: 84)),
                   const SizedBox(height: 20),
                   const Text(
                     'Firebase belum terkonfigurasi',
@@ -324,11 +348,13 @@ class FirebaseNotConfiguredScreen extends StatelessWidget {
                           _Step(
                             number: '1',
                             text:
-                                'Putuskan package id final dulu '
-                                '(saat ini masih placeholder '
-                                'com.baguspanji.monvps), lalu daftarkan '
-                                'aplikasi Android/iOS di Firebase Console '
-                                'dengan id tersebut.',
+                                'Daftarkan aplikasi Android/iOS di '
+                                'Firebase Console dengan package id '
+                                'final $appPackageId (sama persis '
+                                'dengan aplikasi ini). Bila sebelumnya '
+                                'sudah terdaftar dengan package '
+                                'placeholder lama, daftarkan ulang '
+                                'dengan id final ini.',
                           ),
                           _Step(
                             number: '2',

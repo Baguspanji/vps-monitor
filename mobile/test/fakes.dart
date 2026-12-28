@@ -67,6 +67,19 @@ class FakeVpsRepository implements VpsRepository {
   int testPushCount = 0;
   Object? nodesError;
 
+  /// Perintah restart per nodeId (stream `commands`).
+  final _commands = <String, List<ContainerCommand>>{};
+  final _commandsController =
+      StreamController<Map<String, List<ContainerCommand>>>.broadcast();
+  final restartRequests = <String>[];
+  Object? restartError;
+  int _commandSeq = 0;
+
+  void emitCommands(String nodeId, List<ContainerCommand> commands) {
+    _commands[nodeId] = commands;
+    _commandsController.add(Map.of(_commands));
+  }
+
   void emitNodes(List<VpsNode> nodes) {
     _nodes = nodes;
     _nodesController.add(nodes);
@@ -149,6 +162,38 @@ class FakeVpsRepository implements VpsRepository {
   Future<void> requestTestPush(String ownerUid) async {
     testPushCount++;
   }
+
+  @override
+  Stream<List<ContainerCommand>> watchCommands(
+    String ownerUid,
+    String nodeId,
+  ) async* {
+    yield _commands[nodeId] ?? const [];
+    await for (final all in _commandsController.stream) {
+      yield all[nodeId] ?? const [];
+    }
+  }
+
+  @override
+  Future<String> requestContainerRestart({
+    required String ownerUid,
+    required String nodeId,
+    required ContainerInfo container,
+  }) async {
+    if (restartError != null) throw restartError!;
+    restartRequests.add('$nodeId/${container.id}/${container.name}');
+    final commandId = 'cmd-fake-${++_commandSeq}';
+    final command = ContainerCommand(
+      id: commandId,
+      action: 'restart',
+      containerId: container.id,
+      containerName: container.name,
+      requestedAtMillis: DateTime.now().millisecondsSinceEpoch,
+      status: 'pending',
+    );
+    emitCommands(nodeId, [command, ...?_commands[nodeId]]);
+    return commandId;
+  }
 }
 
 /// PushService palsu (tanpa Firebase).
@@ -223,7 +268,14 @@ VpsNode sampleNode({DateTime? now}) {
       diskPercent: 20,
       dockerAvailable: true,
       containers: const [
-        ContainerInfo(id: 'a', name: 'web', state: 'running'),
+        ContainerInfo(
+          id: 'a',
+          name: 'web',
+          image: 'nginx:1.27',
+          state: 'running',
+          status: 'Up 3 days',
+          health: 'healthy',
+        ),
         ContainerInfo(id: 'b', name: 'db', state: 'running'),
         ContainerInfo(id: 'c', name: 'cache', state: 'running'),
         ContainerInfo(id: 'd', name: 'job', state: 'exited'),
@@ -241,4 +293,12 @@ VpsNode sampleNode({DateTime? now}) {
       ),
     ],
   );
+}
+
+/// Node contoh offline (sampel terakhir 10 menit lalu).
+VpsNode offlineNode() {
+  final node = sampleNode(
+    now: DateTime.now().subtract(const Duration(minutes: 10)),
+  );
+  return node;
 }

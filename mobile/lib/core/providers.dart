@@ -110,6 +110,15 @@ final nodeDetailProvider = StreamProvider.autoDispose.family<VpsNode?, String>((
   return ref.watch(vpsRepositoryProvider).watchNode(user.uid, nodeId);
 }, retry: (_, _) => null);
 
+/// Perintah restart satu node (stream `nodes/{nodeId}/commands`),
+/// terbaru dulu. Status inline di baris container mengikuti stream ini.
+final nodeCommandsProvider = StreamProvider.autoDispose
+    .family<List<ContainerCommand>, String>((ref, nodeId) {
+      final user = ref.watch(currentUserProvider);
+      if (user == null) return Stream.value(const []);
+      return ref.watch(vpsRepositoryProvider).watchCommands(user.uid, nodeId);
+    }, retry: (_, _) => null);
+
 typedef HistoryArgs = ({String nodeId, String range});
 
 Duration historyRangeDuration(String range) => switch (range) {

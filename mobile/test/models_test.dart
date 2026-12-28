@@ -281,4 +281,90 @@ void main() {
       expect(databaseErrorMessage('permission-denied'), contains('rules'));
     });
   });
+  group('perintah restart container', () {
+    test('parseCommands: terbaru dulu, status agent terbaca', () {
+      final commands = parseCommands({
+        'cmd-1': {
+          'action': 'restart',
+          'container_id': 'a',
+          'container_name': 'web',
+          'requested_at': 1000,
+          'status': 'done',
+          'result_message': 'Container web di-restart.',
+          'claimed_at': 1500,
+          'completed_at': 4000,
+        },
+        'cmd-2': {
+          'action': 'restart',
+          'container_id': 'a',
+          'container_name': 'web',
+          'requested_at': 5000,
+          'status': 'pending',
+        },
+        'cmd-3': {'action': 'lainnya', 'requested_at': 9000},
+      });
+      expect(commands.map((c) => c.id), ['cmd-2', 'cmd-1']);
+      expect(commands.first.isPending, isTrue);
+      expect(commands.first.isActive, isTrue);
+      expect(commands.last.isDone, isTrue);
+      expect(commands.last.resultMessage, contains('di-restart'));
+    });
+
+    test('latestCommandFor cocok lewat container_id lalu nama', () {
+      const web = ContainerInfo(id: 'a', name: 'web', state: 'running');
+      const commands = [
+        ContainerCommand(
+          id: 'cmd-2',
+          action: 'restart',
+          containerId: 'b',
+          containerName: 'db',
+          requestedAtMillis: 2000,
+          status: 'failed',
+        ),
+        ContainerCommand(
+          id: 'cmd-1',
+          action: 'restart',
+          containerId: 'a',
+          containerName: 'web',
+          requestedAtMillis: 1000,
+          status: 'done',
+        ),
+      ];
+      expect(latestCommandFor(commands, web)?.id, 'cmd-1');
+      const renamed = ContainerInfo(id: '', name: 'db', state: 'running');
+      expect(latestCommandFor(commands, renamed)?.id, 'cmd-2');
+    });
+
+    test('perintah aktif lama dianggap kedaluwarsa oleh UI', () {
+      final now = DateTime.fromMillisecondsSinceEpoch(1000000);
+      const pending = ContainerCommand(
+        id: 'cmd-1',
+        action: 'restart',
+        requestedAtMillis: 1000000 - 3 * 60 * 1000,
+        status: 'pending',
+      );
+      expect(pending.isStaleAt(now), isTrue);
+      const fresh = ContainerCommand(
+        id: 'cmd-2',
+        action: 'restart',
+        requestedAtMillis: 1000000 - 30 * 1000,
+        status: 'running',
+      );
+      expect(fresh.isStaleAt(now), isFalse);
+      const done = ContainerCommand(
+        id: 'cmd-3',
+        action: 'restart',
+        requestedAtMillis: 1,
+        status: 'done',
+      );
+      expect(done.isStaleAt(now), isFalse);
+    });
+
+    test('newCommandId unik dan aman sebagai kunci RTDB', () {
+      final a = newCommandId();
+      final b = newCommandId();
+      expect(a, isNot(b));
+      expect(a, matches(RegExp(r'^cmd-\d+-[0-9a-f]{8}$')));
+    });
+  });
 }
